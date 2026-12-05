@@ -18,6 +18,5 @@ target_link_libraries(vulkan_rendering_engine PRIVATE
     glfw 
     Vulkan::Vulkan
     Vulkan::shaderc_combined
+    GPUOpen::VulkanMemoryAllocator
     glm::glm)
-
-target_link_libraries(vulkan_rendering_engine PRIVATE GPUOpen::VulkanMemoryAllocator)
