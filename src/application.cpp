@@ -3,6 +3,9 @@
 #include <iostream>
 #include <vector>
 
+#define VMA_IMPLEMENTATION
+#include <vk_mem_alloc.h>
+
 void Application::error_callback(int error, const char* description) {
     fprintf(stderr, "Error: %s\n", description);
 }
@@ -45,6 +48,16 @@ bool Application::initializeVulkan() {
 
     if (!findGraphicsQueue()) {
         fprintf(stderr, "Unable to find a compatible graphics queue");
+        return false;
+    }
+
+    if (!createDevice(physicalDevice)) {
+        fprintf(stderr, "Couldn't create the logical GPU device");
+        return false;
+    }
+
+    if (!initializeVMA()) {
+        fprintf(stderr, "Unable to create Vulkan Memory Allocator");
         return false;
     }
 
@@ -147,7 +160,7 @@ bool Application::findGraphicsQueue() {
         vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, currentFamIdx, surface, &hasPresentSupport);
 
         VkQueueFamilyProperties2 &props = queueFamProps[currentFamIdx];
-        // ensure this is the grahphics queue with presentation support
+        // ensure this is the graphics queue with presentation support
         if (props.queueFamilyProperties.queueFlags & VK_QUEUE_GRAPHICS_BIT && hasPresentSupport) {
             gfxQueueFamIdx = currentFamIdx;
             return true;
@@ -155,6 +168,86 @@ bool Application::findGraphicsQueue() {
     }
 
     return false;
+}
+
+bool Application::createDevice(VkPhysicalDevice physicalDevice) {
+    // query supported features
+    VkPhysicalDeviceVulkan14Features supportedFeatures14 { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES, .pNext = nullptr };
+    VkPhysicalDeviceVulkan13Features supportedFeatures13 { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = &supportedFeatures14 };
+    VkPhysicalDeviceVulkan12Features supportedFeatures12 { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &supportedFeatures13 };
+    VkPhysicalDeviceFeatures2 supportedFeatures { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &supportedFeatures12 };
+    vkGetPhysicalDeviceFeatures2(physicalDevice, &supportedFeatures);
+
+    // check if what we need is supported
+    if (!supportedFeatures13.dynamicRendering || !supportedFeatures13.synchronization2 || !supportedFeatures12.timelineSemaphore) {
+        fprintf(stderr, "Physical device doesn't meet the feature requirement");
+        return false;
+    }
+
+    // produce a separate features struct chain for device creation
+    VkPhysicalDeviceVulkan14Features features14 { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES, .pNext = nullptr };
+    VkPhysicalDeviceVulkan13Features features13 { 
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, 
+        .pNext = &features14, .synchronization2 = VK_TRUE, 
+        .dynamicRendering = VK_TRUE
+    };
+    VkPhysicalDeviceVulkan12Features features12 { 
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, 
+        .pNext = &features13, 
+        .timelineSemaphore = VK_TRUE
+    };
+    VkPhysicalDeviceFeatures2 features { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &features12};
+
+    // request the queues we'll be using
+    std::vector<float> queuePriorities{ 1.0f };
+    VkDeviceQueueCreateInfo gfxQueueInfo {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+        .queueFamilyIndex = gfxQueueFamIdx,
+        .queueCount = 1,
+        .pQueuePriorities = queuePriorities.data()
+    };
+
+    // device specific extensions
+    const std::vector<const char*> deviceExtensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+
+    VkDeviceCreateInfo devCreateInfo {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+        .pNext = &features,
+        .queueCreateInfoCount = 1,
+        .pQueueCreateInfos = &gfxQueueInfo,
+        .enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size()),
+        .ppEnabledExtensionNames = deviceExtensions.data(),
+        .pEnabledFeatures = nullptr // features struct chain is set in pNext
+    };
+
+    if (vkCreateDevice(physicalDevice, &devCreateInfo, nullptr, &device) != VK_SUCCESS) {
+        return false;
+    }
+
+    // grab the VkQueue object
+    vkGetDeviceQueue(device, gfxQueueFamIdx, 0, &gfxQueue);
+    if (!gfxQueue) {
+        fprintf(stderr, "Couldn't get the graphics queue");
+        return false;
+    }
+
+    return true;
+}
+
+bool Application::initializeVMA() {
+    VmaAllocatorCreateInfo vmaAllocInfo {
+        .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT,
+        .physicalDevice = physicalDevice,
+        .device = device,
+        .instance = vulkanInstance,
+        .vulkanApiVersion = VulkanVersion
+    };
+
+    if (vmaCreateAllocator(&vmaAllocInfo, &vmaAllocator) != VK_SUCCESS) {
+        return false;
+    }
+
+    return true;
 }
 
 void Application::render() {
@@ -194,6 +287,7 @@ bool Application::initialize() {
 }
 
 void Application::shutdown() {
+    if (device) vkDestroyDevice(device, nullptr);
     if (surface) vkDestroySurfaceKHR(vulkanInstance, surface, nullptr);
     if (vulkanInstance) vkDestroyInstance(vulkanInstance, nullptr);
 

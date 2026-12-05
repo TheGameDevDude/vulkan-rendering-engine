@@ -7,6 +7,7 @@ project(vulkan_rendering_engine VERSION 1.0)
 
 find_package(glfw3 REQUIRED)
 find_package(Vulkan REQUIRED COMPONENTS shaderc_combined)
+find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 find_package(glm REQUIRED)
 
 file(GLOB_RECURSE SRC_FILES src/*.cpp)
@@ -18,3 +19,5 @@ target_link_libraries(vulkan_rendering_engine PRIVATE
     Vulkan::Vulkan
     Vulkan::shaderc_combined
     glm::glm)
+
+target_link_libraries(vulkan_rendering_engine PRIVATE GPUOpen::VulkanMemoryAllocator)

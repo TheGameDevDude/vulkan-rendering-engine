@@ -2,6 +2,7 @@
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+#include <vk_mem_alloc.h>
 
 class Application {
 private:
@@ -17,6 +18,7 @@ private:
     VkPhysicalDevice physicalDevice = nullptr;
     VkDevice device = nullptr;
     VkSurfaceKHR surface = nullptr;
+    VmaAllocator vmaAllocator = nullptr;
 
     // queue related
     uint32_t gfxQueueFamIdx = UINT32_MAX;
@@ -36,6 +38,8 @@ private:
     bool createSurface();
     VkPhysicalDevice findPhysicalDevice();
     bool findGraphicsQueue();
+    bool createDevice(VkPhysicalDevice physicalDevice);
+    bool initializeVMA();
     void render();
 public:
     bool initialize();
