@@ -3,9 +3,6 @@
 #include <iostream>
 #include <vector>
 
-#define VOLK_IMPLEMENTATION
-#include <volk.h>
-
 void Application::error_callback(int error, const char* description) {
     fprintf(stderr, "Error: %s\n", description);
 }
@@ -56,11 +53,6 @@ bool Application::initializeVulkan() {
 
 bool Application::createVulkanInstance() {
 
-    if(volkInitialize() != VK_SUCCESS) {
-        fprintf(stderr, "Error Initializing Volk");
-        return false;
-    }
-
     VkApplicationInfo appInfo {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
         .pApplicationName = "Vulkan Rendering Engine",
@@ -102,7 +94,6 @@ bool Application::createVulkanInstance() {
         return false;
     }
 
-    volkLoadInstance(vulkanInstance);
     return true;
 }
 
@@ -203,8 +194,8 @@ bool Application::initialize() {
 }
 
 void Application::shutdown() {
+    if (surface) vkDestroySurfaceKHR(vulkanInstance, surface, nullptr);
     if (vulkanInstance) vkDestroyInstance(vulkanInstance, nullptr);
-    volkFinalize();
 
     if (window) glfwDestroyWindow(window);
     glfwTerminate();

@@ -6,7 +6,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 project(vulkan_rendering_engine VERSION 1.0)
 
 find_package(glfw3 REQUIRED)
-find_package(Vulkan REQUIRED COMPONENTS volk shaderc_combined)
+find_package(Vulkan REQUIRED COMPONENTS shaderc_combined)
 find_package(glm REQUIRED)
 
 file(GLOB_RECURSE SRC_FILES src/*.cpp)
@@ -16,6 +16,5 @@ target_include_directories(vulkan_rendering_engine PUBLIC ${CMAKE_CURRENT_SOURCE
 target_link_libraries(vulkan_rendering_engine PRIVATE 
     glfw 
     Vulkan::Vulkan
-    Vulkan::volk
     Vulkan::shaderc_combined
     glm::glm)
